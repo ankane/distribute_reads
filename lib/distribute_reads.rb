@@ -87,14 +87,24 @@ module DistributeReads
           status = connection.select_all("SELECT Replica_lag_in_msec FROM mysql.ro_replica_status WHERE Server_id = @@aurora_server_id").first
           status ? status["Replica_lag_in_msec"].to_f / 1000.0 : 0.0
         else
-          status = connection.select_all("SHOW SLAVE STATUS").first
+          @mysql_version ||= {}
+          @mysql_version[cache_key] ||= connection.select_all("SELECT VERSION()").first["VERSION()"]
+
+          status_sql, status_key =
+            if !@mysql_version[cache_key].include?("MariaDB") && @mysql_version[cache_key].to_f >= 8.4
+              ["SHOW REPLICA STATUS", "Seconds_Behind_Source"]
+            else
+              ["SHOW SLAVE STATUS", "Seconds_Behind_Master"]
+            end
+
+          status = connection.select_all(status_sql).first
           if status
-            if status["Seconds_Behind_Master"].nil?
+            if status[status_key].nil?
               # replication stopped
-              # https://dev.mysql.com/doc/refman/8.0/en/show-slave-status.html
+              # https://dev.mysql.com/doc/refman/9.7/en/show-replica-status.html
               nil
             else
-              status["Seconds_Behind_Master"].to_f
+              status[status_key].to_f
             end
           else
             # not a replica

@@ -1,3 +1,7 @@
+## 1.1.2 (unreleased)
+
+- Fixed error with replication lag for MySQL 8.4+
+
 ## 1.1.1 (2026-10-27)
 
 - Fixed connection leasing for ActiveRecordProxyAdapters 0.11.1
